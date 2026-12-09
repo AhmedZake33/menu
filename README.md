@@ -1,123 +1,47 @@
-# Digital Menu SaaS
+# Menu — digital menus, orders and reservations for restaurants
 
-منصة عربية RTL متعددة المستأجرين لإنشاء منيو إلكتروني للمطاعم والكافيهات. تحتوي على لوحة مستقلة للمدير العام ولوحة لكل مطعم، صفحات منيو متعددة، تصنيفات وأصناف، تخصيص ألوان وتخطيط، روابط عامة، QR Code، إحصائيات مشاهدات، رفع صور، وSoft Delete.
+منيو أونلاين وأوردرات وريزرفيشن لكل مطعم على رابط خاص وكود QR.
 
-## المتطلبات
+A multi-tenant SaaS where each restaurant gets its own public menu page, a QR code to print, and a dashboard to run it. Customers scan, browse, order, and book a table; the restaurant confirms the order with a code sent to the customer's phone.
 
-- PHP 8.3+ للإنتاج (يعمل Laravel 12 تقنيًا على PHP 8.2)
-- MySQL 8+، Composer، Node.js 20+
-- امتدادات PHP المعتادة: PDO, Mbstring, OpenSSL, Fileinfo, GD
+## Features
 
-## التثبيت
+- **Public menu per restaurant** at `/r/{restaurant}`, with themes and menu modes.
+- **QR codes** generated per restaurant, ready to print.
+- **Categories, items and options** with prices and option values.
+- **Orders** confirmed by a code sent to the customer's phone, and **reservations** with rate limiting.
+- **Per-restaurant modules** (offers, settings) so a plan can enable or hide features.
+- **Roles**: super admin, restaurant admin and cashier, plus an activity log.
+
+## Stack
+
+| Layer | What it uses |
+| --- | --- |
+| Backend | Laravel 12, PHP 8.2+, MySQL |
+| Frontend | Blade, Bootstrap 5, Vite, Arabic-first UI |
+| Realtime | Laravel Reverb (websockets) with Pusher fallback |
+| Extras | endroid/qr-code, sortablejs |
+
+## CI/CD
+
+Every push runs the test suite on PHP 8.2, 8.3 and 8.4 in GitHub Actions:
+
+![Tests](https://github.com/AhmedZake33/menu/actions/workflows/tests.yml/badge.svg?branch=main)
+
+Deployment is automated too: a push to `development` triggers a workflow that connects to the server over SSH and runs `composer install --no-dev`, `npm ci && npm run build`, `php artisan migrate --force`, then rebuilds the config, route and view caches. No manual deploy step.
+
+## Run it locally
 
 ```bash
 composer install
-copy .env.example .env
-php artisan key:generate
 npm install
-```
-
-أنشئ قاعدة MySQL ثم اضبط `.env`:
-
-```dotenv
-APP_NAME="Digital Menu SaaS"
-APP_URL=http://localhost:8000
-DB_CONNECTION=mysql
-DB_HOST=127.0.0.1
-DB_PORT=3306
-DB_DATABASE=digital_menu_saas
-DB_USERNAME=root
-DB_PASSWORD=
-```
-
-ثم:
-
-```bash
+cp .env.example .env
+php artisan key:generate
 php artisan migrate --seed
-php artisan storage:link
-npm run build
+npm run dev
 php artisan serve
 ```
 
-للتطوير استخدم `npm run dev`. يمكن للاختبارات استخدام SQLite in-memory عبر `phpunit.xml`.
+## Live
 
-## الحسابات التجريبية
-
-| الدور | البريد | كلمة المرور |
-|---|---|---|
-| Super Admin | `admin@example.com` | `password` |
-| Restaurant Admin | `restaurant@example.com` | `password` |
-
-## التسجيل الذاتي والتجربة المجانية
-
-- صاحب المطعم أو الكافيه يسجّل بنفسه من `/register` (اسم المطعم، الرابط، التليفون، اسم المدير وبريده وكلمة المرور).
-- التسجيل ينشئ المطعم وحساب المدير ويبدأ اشتراكًا تجريبيًا ينتهي تلقائيًا بعد `SIGNUP_TRIAL_DAYS` يوم (الافتراضي 30). بعد الانتهاء تُغلق اللوحة والمنيو العام كأي اشتراك منتهي، والمدير العام يمدّد من إعدادات العميل (تاريخ الانتهاء).
-- لإغلاق التسجيل: `SIGNUP_ENABLED=false` في `.env`. حد صور المنيو للحساب الجديد: `SIGNUP_MAX_MENU_IMAGES` (الافتراضي 5)، والمدير العام يغيّره لكل عميل من إعداداته (حدود الاشتراك ← أقصى عدد لصور المنيو، و0 = بدون حد). كل القيم في `config/modules.php`.
-- المدير العام ما زال يقدر ينشئ المطاعم بنفسه من `/admin`.
-
-## نوع المنيو
-
-كل مطعم يختار من لوحته (نوع المنيو) أو من التسجيل:
-
-1. **المنيو الرقمي**: الصفحات والتصنيفات والأصناف (الوضع الحالي).
-2. **منيو بالصور**: يرفع صور منيوه وتُعرض على نفس الرابط والـ QR. أقسام المنيو الرقمي (الصفحات، التصنيفات، الأصناف، التصميم، العروض، الطلبات، الحجوزات، الكاشير) تختفي وروابطها 404 أثناء هذا الوضع، وبياناتها لا تُحذف وترجع عند التبديل.
-
-قسم "المنيو بالصور" (`image_menu`) يتحكم فيه المدير العام لكل عميل، وهو يقدر يضبط نوع المنيو للعميل من إعداداته.
-
-بعد سحب هذا التحديث شغّل `php artisan migrate` (migration واحدة بتاريخ 2026_11_15).
-
-## الروابط
-
-- `/admin` لوحة المدير العام
-- `/dashboard` لوحة المطعم
-- `/r/cafe-mocha` المنيو الافتراضي
-- `/r/cafe-mocha/menu/main-menu` صفحة محددة
-- `/menu/cafe-mocha` الرابط المختصر
-
-## إعدادات كل عميل (الأقسام)
-
-كل شاشة في لوحة المطعم قسم معرّف في `config/modules.php`. المدير العام يفتح **العملاء ← الإعدادات** ويحدد لكل عميل:
-
-- الأقسام المتاحة له (بيانات المطعم، صفحات المنيو، التصنيفات، الأصناف، الملفات والصور، التصميم، QR، تقييم Google، المنيو العام، طلبات العملاء، الحجز الأونلاين، الكاشير). القسم الموقوف يختفي من القائمة ورابطه يرجع 404.
-- حدود الاشتراك (أقصى عدد لصفحات المنيو والأصناف، 0 = غير محدود).
-- إعدادات الكاشير (الضريبة، الخدمة، طرق الدفع، السماح بالخصم، سطر الإيصال).
-
-العميل الذي لم تُحفظ له إعدادات يحتفظ بكل ما كان عنده، والكاشير موقوف حتى يُفعَّل. لإضافة قسم جديد: عرّفه في `config/modules.php` وضع `->middleware('module:key')` على مساراته.
-
-## الكاشير
-
-`/dashboard/cashier` — نقطة بيع (أصناف، صالة/تيك أواي، طاولة، خصم، خدمة وضريبة)، تحصيل طلبات المنيو غير المدفوعة، إيصال للطباعة 80mm، وتقرير يومي حسب طريقة الدفع. الأسعار والإجماليات تُحسب في الخادم دائمًا.
-
-## صور الأصناف والحجز الأونلاين
-
-- **الملفات والصور** (`files`): لو موقوفة للعميل تختفي كل خانات الرفع من لوحته (صور الأصناف والتصنيفات والشعار والغلاف)، وأي طلب فيه ملف يُرفض (403)، ولا تظهر ملفاته المحفوظة في المنيو. الملفات لا تُحذف وتعود عند إعادة التفعيل.
-- **الحجز الأونلاين** (`reservations`): زر «احجز طاولة» في المنيو العام (اسم، موبايل، تاريخ، وقت، عدد أفراد) وصفحة `/dashboard/reservations` لمتابعة الحجوزات وتأكيدها.
-
-## لون النظام
-
-اللون الأساسي الافتراضي في `config/modules.php` (`brand.default`) أو بمتغير `PANEL_BRAND_COLOR` في `.env` (بعد التغيير: `php artisan config:clear`). ولكل عميل لون خاص للوحته من صفحة إعداداته. كل الدرجات تُشتق تلقائيًا من هذا اللون في `resources/css/theme.css`.
-
-بعد التحديث نفّذ: `php artisan migrate` ثم `npm install && npm run build`.
-
-## Multi-Tenancy والأمان
-
-تستخدم المنصة قاعدة واحدة وعمود `restaurant_id`. لا يأتي هذا العمود من نماذج مدير المطعم؛ يُؤخذ من المستخدم المصادق عليه داخل الخادم. تتحقق Policies وForm Requests والاستعلامات من الملكية، وتتحقق علاقات التصنيف والصفحة قبل إنشاء الصنف لمنع IDOR وcross-tenant access. الحسابات والمطاعم المعطلة ممنوعة من الدخول، والصفحات العامة لا تعرض السجلات غير النشطة.
-
-الصور تحفظ على قرص `public` بأسماء يولدها Laravel مع تحقق MIME والحجم. الأحجام: الشعار 2MB، الأغلفة 5MB، والتصنيفات والأصناف 3MB. لا يسمح Theme Builder بإدخال CSS أو HTML مخصص.
-
-## تخصيص المنيو وQR
-
-لكل صفحة Theme مستقل: الألوان، grid/list، عدد الأعمدة، الصور، الوصف، الأسعار والبحث. رابط QR يُولد عند الطلب من الرابط الحالي، ولذلك يتغير تلقائيًا مع الـslug، ويدعم:
-
-- `/dashboard/menu-pages/{page}/qr/svg`
-- `/dashboard/menu-pages/{page}/qr/png`
-
-## الاختبارات والجودة
-
-```bash
-php artisan test
-vendor/bin/pint
-npm run build
-```
-
-تغطي الاختبارات المصادقة، التسجيل الذاتي والتجربة المجانية، المنيو بالصور، الملف الشخصي، عزل بيانات المطاعم، منع إسناد تصنيف من مطعم آخر، وإخفاء المطعم المعطل.
+https://menu.tafratech.com
